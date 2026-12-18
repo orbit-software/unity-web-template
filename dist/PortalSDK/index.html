@@ -5,6 +5,39 @@
     <meta http-equiv="Content-Type" content="text/html; charset=utf-8">
     <title>{{{ PRODUCT_NAME }}}</title>
     <link rel="stylesheet" href="TemplateData/style.css">
+#if !DECOMPRESSION_FALLBACK
+    <!--
+      The engine files start downloading at page start, in parallel with PortalSDK.initialize();
+      createUnityInstance still runs after it (window.runGame), so only the download moves earlier.
+      Each hint matches the loader's own request, so the browser hands the hinted response over
+      instead of downloading again (test/preload checks one download per file):
+      - the loader and the framework are <script src> without crossorigin: as="script";
+      - the data file is fetch() with the default mode and credentials, and the framework fetches
+        the wasm with credentials: 'same-origin': as="fetch" crossorigin. Only Chromium (Android's
+        WebView, Chrome, Edge) hands such a hint to fetch(); WebKit (iOS, Safari) downloads the
+        file a second time, so these two are hinted in Chromium only.
+      Decompression fallback builds are not covered by the test, so they get no hints.
+    -->
+    <link rel="preload" href="Build/{{{ LOADER_FILENAME }}}" as="script">
+    <link rel="preload" href="Build/{{{ FRAMEWORK_FILENAME }}}" as="script">
+    <script>
+      if (/Chrome\/|Chromium\//.test(navigator.userAgent)) {
+        [
+          "Build/{{{ DATA_FILENAME }}}",
+#if USE_WASM
+          "Build/{{{ CODE_FILENAME }}}",
+#endif
+        ].forEach(function (href) {
+          var link = document.createElement("link");
+          link.rel = "preload";
+          link.as = "fetch";
+          link.crossOrigin = "anonymous";
+          link.href = href;
+          document.head.appendChild(link);
+        });
+      }
+    </script>
+#endif
   </head>
   <body>
 
@@ -17,7 +50,7 @@
       </div>
     </div>
 
-    <script src="https://storage.googleapis.com/social-networth/scripts/sdk.umd.js"></script>
+    <script src="https://sdk.portalapp.games/sdk.umd.js"></script>
     <script>
 
       window.startupConfig = {
